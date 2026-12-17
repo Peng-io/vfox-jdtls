@@ -7,8 +7,8 @@ PLUGIN.homepage = "https://github.com/Peng-io/vfox-jdtls"
 PLUGIN.license = "Apache 2.0"
 PLUGIN.description = "Eclipse JDT Language Server (Java LSP)"
 
---- 需要 http.get 与 html.parse
-PLUGIN.minRuntimeVersion = "0.4.0"
+--- 需要 http.get、html.parse，以及 Windows 下通过 ShellCommand 原样执行命令（>= 1.0.13）
+PLUGIN.minRuntimeVersion = "1.0.13"
 
 PLUGIN.manifestUrl = "https://github.com/Peng-io/vfox-jdtls/releases/download/manifest/manifest.json"
 

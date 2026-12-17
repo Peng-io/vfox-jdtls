@@ -30,8 +30,8 @@ end
 --- GET 请求，返回响应体；失败时返回 nil 与错误信息
 local function get(url, what)
     local resp, err = http.get({ url = url })
-    if err ~= nil then
-        return nil, what .. "失败: " .. err
+    if err ~= nil or resp == nil then
+        return nil, what .. "失败: " .. tostring(err or "空响应")
     end
     if resp.status_code ~= 200 then
         return nil, what .. "失败: HTTP " .. tostring(resp.status_code)
@@ -39,7 +39,7 @@ local function get(url, what)
     return resp.body
 end
 
---- 解析里程碑目录页，返回所有 1.x 版本（升序）
+--- 解析里程碑目录页，返回所有 1.x 版本（降序，最新版本在前供 @latest 解析）
 function jdtls.fetchVersions()
     local body, err = get(jdtls.milestonesUrl, "请求版本目录")
     if body == nil then
@@ -51,14 +51,16 @@ function jdtls.fetchVersions()
     local seen = {}
     doc:find("a"):each(function(_, a)
         local href = a:attr("href")
-        local version = href and href:match("/jdtls/milestones/(1%.%d+%.%d+)$")
+        local version = href and href:match("/jdtls/milestones/(1%.%d+%.%d+)/?$")
         if version ~= nil and not seen[version] then
             seen[version] = true
             versions[#versions + 1] = version
         end
     end)
 
-    table.sort(versions, jdtls.compareVersions)
+    table.sort(versions, function(a, b)
+        return jdtls.compareVersions(b, a)
+    end)
     return versions
 end
 
@@ -97,13 +99,17 @@ function jdtls.fetchRelease(version)
     return base, name
 end
 
---- 返回发布文件的 SHA256；文件缺失时返回 nil
+--- 返回发布文件的 64 位 SHA256 摘要；缺失或格式无效时返回 nil
 function jdtls.fetchSha256(base, fileName)
     local body = get(base .. fileName .. ".sha256", "请求校验文件")
     if body == nil then
         return nil
     end
-    return body:match("(%x+)")
+    local hex = body:match("^%s*(%x+)")
+    if hex == nil or #hex ~= 64 then
+        return nil
+    end
+    return string.lower(hex)
 end
 
 return jdtls

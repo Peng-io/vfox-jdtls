@@ -12,7 +12,10 @@ function PLUGIN:PreInstall(ctx)
         if versions == nil then
             error(err)
         end
-        version = versions[#versions]
+        if #versions == 0 then
+            error("未找到任何可用的 jdtls 版本")
+        end
+        version = versions[1]
     end
 
     --- 只允许 1.x.y，避免把任意输入拼进下载地址
@@ -35,7 +38,7 @@ function PLUGIN:PreInstall(ctx)
     --- 缺少校验文件时拒绝安装：无法验证下载内容完整性
     local sha256 = jdtls.fetchSha256(base, fileName)
     if sha256 == nil then
-        error("无法获取校验文件: " .. base .. fileName .. ".sha256")
+        error("无法获取有效的校验文件: " .. base .. fileName .. ".sha256")
     end
     result.sha256 = sha256
 

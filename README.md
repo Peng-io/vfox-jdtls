@@ -6,6 +6,7 @@
 
 ## 依赖
 
+- `vfox >= 1.0.13`
 - Java：最低版本随 JDT.LS 版本变化，见下方对照表。这里指语言服务器自身运行所需，不是项目 JDK。
 - Python 3.9 或更高版本（`bin/jdtls` 是 Python 启动脚本）
 
@@ -16,35 +17,37 @@
 | 1.0.0 | 8 |
 | 1.10.0 – 1.20.0 | 11 |
 | 1.30.0 – 1.61.0 | 17 |
-| 1.62.0 – 1.63.0 | 25 |
+| 1.62.0 及以上 | 25 |
 
 最低 JDK 读取自各版本 `org.eclipse.core.filesystem` 清单的 `Bundle-RequiredExecutionEnvironment`。1.62.0 起该 bundle 跳到 JavaSE-25，Java 21 环境请使用 1.61.0 或更早。官方 README 仍写 Java 21 最低，已滞后。
 
 ## 实现约束
 
-- vfox 内置的 tar 解压会剥掉压缩包的第一层目录。JDT.LS 的包顶层直接是 `bin/`、`plugins/`、`config_*`，剥掉后会摊平并让各平台 `config.ini` 互相覆盖。因此 `PreInstall` 用 URL fragment 把包伪装成 `jdtls.bin`，让 vfox 原样落盘，再由 `PostInstall` 调用系统 tar 解压。
-- Windows 必须用 `%SystemRoot%\System32\tar.exe`：Git 附带的 MSYS tar 会把盘符路径二次转义（`X:\` 变成 `X\:\\`），导致找不到文件。
-- vfox 通过 `SysProcAttr.CmdLine` 原样传命令，cmd 不剥离双引号，引号会被 tar 当成文件名的一部分。因此 Windows 分支不使用引号，安装路径不能含空格。
+- vfox 内置的 tar 解压会剥掉压缩包的第一层目录。JDT.LS 的包顶层直接是 `bin/`、`plugins/`、`config_*`，剥掉后会摊平并让各平台 `config.ini` 互相覆盖。因此 `PreInstall` 用 URL fragment 把包伪装成 `jdtls.bin`，让 vfox 原样落盘，再由 `PostInstall` 调用系统 `tar` 解压。
+- Windows 必须使用 `%SystemRoot%\System32\tar.exe`：Git 附带的 MSYS tar 会把盘符路径二次转义（`X:\` 变成 `X\:\\`），导致找不到文件。
+- Windows 命令通过外层引号包裹交由 `vfox >= 1.0.13` 的 `cmd.exe /d /c` 原样执行，因此支持包含空格的安装路径（仅拒绝 `%`、`!`、`"` 及控制字符）。
 
 ## 安装插件
 
-从本仓库源码目录安装：
+从官方插件索引安装：
+
+```bash
+vfox add jdtls
+```
+
+也可以从本仓库源码目录或 [Releases](https://github.com/Peng-io/vfox-jdtls/releases) 下载的压缩包安装：
 
 ```bash
 vfox add --source .
 ```
 
-也可以直接从 [Releases](https://github.com/Peng-io/vfox-jdtls/releases) 安装：
-
-```bash
-vfox add --source "https://github.com/Peng-io/vfox-jdtls/releases/download/v0.1.0/vfox-jdtls-0.1.0.zip"
-```
-
 ## 使用
 
 ```bash
-vfox search jdtls                 # 列出 1.x 版本
-vfox install jdtls@1.61.0
+vfox search jdtls                 # 列出 1.x 版本（最新在前）
+vfox search jdtls --no-cache      # 忽略本地版本列表缓存
+vfox install jdtls@latest         # 安装最新 1.x 版本
+vfox install jdtls@1.61.0         # 安装 Java 17/21 适用的最新 1.61.0
 vfox use jdtls@1.61.0             # 当前 shell
 ```
 
@@ -52,6 +55,7 @@ vfox use jdtls@1.61.0             # 当前 shell
 
 ```bash
 jdtls --help
+vfox exec jdtls@1.61.0 -- jdtls --help
 ```
 
 ## 在 Claude Code 中启用
@@ -68,11 +72,11 @@ jdtls --help
 
 ## 版本范围
 
-`Available` 只返回 `1.x` 版本（`1.0.0` 起）。`0.x` 未纳入：版本过旧，且未针对现行 LSP 客户端验证。
+`Available` 只返回 `1.x` 版本（`1.0.0` 起，按版本号降序排列以便 `@latest` 选中最新版本）。`0.x` 未纳入：版本过旧，且未针对现行 LSP 客户端验证。
 
 ## 校验
 
-`PreInstall` 会读取发布目录中的 `.sha256` 文件并交给 vfox 校验；该文件缺失时拒绝安装。校验只能防传输损坏，无法防上游源被篡改。
+`PreInstall` 会读取发布目录中的 `.sha256` 文件并校验其为有效的 64 位十六进制摘要后交给 vfox 校验；该文件缺失或格式无效时拒绝安装。
 
 ## 测试
 
